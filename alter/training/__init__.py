@@ -1,6 +1,4 @@
-from operator import mod
 from .training import Train
-from .FBNettraining import FBNetTrain
 from omegaconf import DictConfig
 from typing import List
 import torch
@@ -19,9 +17,16 @@ def training_factory(config: DictConfig,
     train = config.model.get("train", None)
     if not train:
         train = config.training.name
-    return eval(train)(cfg=config,
-                       model=model,
-                       optimizers=optimizers,
-                       lr_schedulers=lr_schedulers,
-                       dataloaders=dataloaders,
-                       logger=logger)
+
+    trainers = {
+        "Train": Train,
+    }
+    if train not in trainers:
+        raise ValueError(f"Unsupported training class: {train}")
+
+    return trainers[train](cfg=config,
+                           model=model,
+                           optimizers=optimizers,
+                           lr_schedulers=lr_schedulers,
+                           dataloaders=dataloaders,
+                           logger=logger)

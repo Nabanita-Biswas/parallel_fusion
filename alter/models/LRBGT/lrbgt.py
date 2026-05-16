@@ -3,7 +3,7 @@ import torch.nn as nn
 from torch.nn import TransformerEncoderLayer
 from .ptdec import DEC
 from typing import List
-from .components import InterpretableTransformerEncoder
+from .components import InterpretableTransformerEncoder, BiLevelTransformerEncoder
 from omegaconf import DictConfig
 from ..base import BaseModel
 import torch.nn.functional as F
@@ -51,7 +51,7 @@ def add_every_rrwp(data,
             out = out @ adj
             pe_list.append(out)
 
-    pe = torch.stack(pe_list, dim=-1).cuda()  # n x n x k
+    pe = torch.stack(pe_list, dim=-1)  # n x n x k
 
     abs_pe = pe.diagonal().transpose(0, 1)  # n x k
 
@@ -65,11 +65,38 @@ class TransPoolingEncoder(nn.Module):
     Output size: (batch_size, output_node_num, input_feature_size)
     """
 
-    def __init__(self, input_feature_size, input_node_num, hidden_size, output_node_num, pooling=True, orthogonal=True, freeze_center=False, project_assignment=True):
+    def __init__(
+        self,
+        input_feature_size,
+        input_node_num,
+        hidden_size,
+        output_node_num,
+        pooling=True,
+        orthogonal=True,
+        freeze_center=False,
+        project_assignment=True,
+        use_bga=False,
+        bga_patch_size=16,
+        bga_use_patch_attn=True,
+        bga_dropout=0.1,
+    ):
         super().__init__()
-        self.transformer = InterpretableTransformerEncoder(d_model=input_feature_size, nhead=4,
-                                                           dim_feedforward=hidden_size,
-                                                           batch_first=True)
+        if use_bga:
+            self.transformer = BiLevelTransformerEncoder(
+                d_model=input_feature_size,
+                nhead=4,
+                dim_feedforward=hidden_size,
+                dropout=bga_dropout,
+                patch_size=bga_patch_size,
+                use_patch_attn=bga_use_patch_attn,
+            )
+        else:
+            self.transformer = InterpretableTransformerEncoder(
+                d_model=input_feature_size,
+                nhead=4,
+                dim_feedforward=hidden_size,
+                batch_first=True,
+            )
 
         self.pooling = pooling
         if pooling:
@@ -138,7 +165,11 @@ class BrainNetworkTransformer(BaseModel):
                                     pooling=do_pooling[index],
                                     orthogonal=config.model.orthogonal,
                                     freeze_center=config.model.freeze_center,
-                                    project_assignment=config.model.project_assignment))
+                                    project_assignment=config.model.project_assignment,
+                                    use_bga=getattr(config.model, "use_bga", False),
+                                    bga_patch_size=getattr(config.model, "bga_patch_size", 16),
+                                    bga_use_patch_attn=getattr(config.model, "bga_use_patch_attn", True),
+                                    bga_dropout=getattr(config.model, "bga_dropout", 0.1)))
 
         self.dim_reduction = nn.Sequential(
             nn.Linear(forward_dim, 8),
@@ -207,4 +238,3 @@ class BrainNetworkTransformer(BaseModel):
             else:
                 loss_all += decs[index].loss(assignment)
         return loss_all
-

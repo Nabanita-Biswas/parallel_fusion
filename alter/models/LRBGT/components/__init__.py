@@ -1,1 +1,2 @@
 from .transformer_encoder import InterpretableTransformerEncoder
+from .bilevel_transformer_encoder import BiLevelTransformerEncoder

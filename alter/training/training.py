@@ -3,10 +3,10 @@ import torch
 import numpy as np
 from pathlib import Path
 import torch.nn.functional as F
-from sklearn.metrics import roc_auc_score
+from sklearn.metrics import roc_auc_score, confusion_matrix
 from sklearn.metrics import precision_recall_fscore_support, classification_report
 from alter.utils import continus_mixup_data
-import wandb
+from alter.utils.wandb_compat import wandb
 from omegaconf import DictConfig
 from typing import List
 import torch.utils.data as utils
@@ -35,6 +35,7 @@ class Train:
         self.loss_fn = torch.nn.CrossEntropyLoss(reduction='sum')
         self.save_path = Path(cfg.log_path) / cfg.unique_id
         self.save_learnable_graph = cfg.save_learnable_graph
+        self.device = torch.device(cfg.device)
 
         self.init_meters()
 
@@ -59,7 +60,9 @@ class Train:
 
             lr_scheduler.update(optimizer=optimizer, step=self.current_step)
 
-            time_series, node_feature, label = time_series.cuda(), node_feature.cuda(), label.cuda()
+            time_series = time_series.to(self.device)
+            node_feature = node_feature.to(self.device)
+            label = label.to(self.device)
 
             if self.config.preprocess.continus:
                 time_series, node_feature, label = continus_mixup_data(
@@ -85,7 +88,9 @@ class Train:
         self.model.eval()
 
         for time_series, node_feature, label in dataloader:
-            time_series, node_feature, label = time_series.cuda(), node_feature.cuda(), label.cuda()
+            time_series = time_series.to(self.device)
+            node_feature = node_feature.to(self.device)
+            label = label.to(self.device)
             output = self.model(time_series, node_feature)
 
             label = label.float()
@@ -102,6 +107,7 @@ class Train:
         result, labels = np.array(result), np.array(labels)
         result[result > 0.5] = 1
         result[result <= 0.5] = 0
+        tn, fp, fn, tp = confusion_matrix(labels, result, labels=[0, 1]).ravel()
         metric = precision_recall_fscore_support(
             labels, result, average='micro')
 
@@ -112,7 +118,20 @@ class Train:
         for k in report:
             if isfloat(k):
                 recall[int(float(k))] = report[k]['recall']
-        return [auc] + list(metric) + recall
+        return {
+            "auc": auc,
+            "precision": metric[0],
+            "recall": metric[1],
+            "f1": metric[2],
+            "support": metric[3],
+            "specificity": recall[0],
+            "sensitivity": recall[1],
+            "tn": int(tn),
+            "fp": int(fp),
+            "fn": int(fn),
+            "tp": int(tp),
+            "confusion_matrix": [[int(tn), int(fp)], [int(fn), int(tp)]],
+        }
 
     def generate_save_learnable_matrix(self):
 
@@ -123,7 +142,9 @@ class Train:
 
         for time_series, node_feature, label in self.test_dataloader:
             label = label.long()
-            time_series, node_feature, label = time_series.cuda(), node_feature.cuda(), label.cuda()
+            time_series = time_series.to(self.device)
+            node_feature = node_feature.to(self.device)
+            label = label.to(self.device)
             _, learable_matrix, _ = self.model(time_series, node_feature)
 
             learable_matrixs.append(learable_matrix.cpu().detach().numpy())
@@ -143,6 +164,8 @@ class Train:
     def train(self):
         training_process = []
         self.current_step = 0
+        best_val_auc = float("-inf")
+        best_epoch = -1
         for epoch in range(self.epochs):
             self.reset_meters()
             self.train_per_epoch(self.optimizers[0], self.lr_schedulers[0])
@@ -158,9 +181,9 @@ class Train:
                 f'Train Accuracy:{self.train_accuracy.avg: .3f}%',
                 f'Test Loss:{self.test_loss.avg: .3f}',
                 f'Test Accuracy:{self.test_accuracy.avg: .3f}%',
-                f'Val AUC:{val_result[0]:.4f}',
-                f'Test AUC:{test_result[0]:.4f}',
-                f'Test Sen:{test_result[-1]:.4f}',
+                f'Val AUC:{val_result["auc"]:.4f}',
+                f'Test AUC:{test_result["auc"]:.4f}',
+                f'Test Sen:{test_result["sensitivity"]:.4f}',
                 f'LR:{self.lr_schedulers[0].lr:.4f}'
             ]))
 
@@ -169,14 +192,21 @@ class Train:
                 "Train Accuracy": self.train_accuracy.avg,
                 "Test Loss": self.test_loss.avg,
                 "Test Accuracy": self.test_accuracy.avg,
-                "Val AUC": val_result[0],
-                "Test AUC": test_result[0],
-                'Test Sensitivity': test_result[-1],
-                'Test Specificity': test_result[-2],
-                'micro F1': test_result[-4],
-                'micro recall': test_result[-5],
-                'micro precision': test_result[-6],
+                "Val AUC": val_result["auc"],
+                "Test AUC": test_result["auc"],
+                'Test Sensitivity': test_result["sensitivity"],
+                'Test Specificity': test_result["specificity"],
+                'micro F1': test_result["f1"],
+                'micro recall': test_result["recall"],
+                'micro precision': test_result["precision"],
             })
+
+            is_best = val_result["auc"] > best_val_auc
+            if is_best:
+                best_val_auc = val_result["auc"]
+                best_epoch = epoch
+                self.save_path.mkdir(exist_ok=True, parents=True)
+                torch.save(self.model.state_dict(), self.save_path/"best_model.pt")
 
             training_process.append({
                 "Epoch": epoch,
@@ -184,14 +214,21 @@ class Train:
                 "Train Accuracy": self.train_accuracy.avg,
                 "Test Loss": self.test_loss.avg,
                 "Test Accuracy": self.test_accuracy.avg,
-                "Test AUC": test_result[0],
-                'Test Sensitivity': test_result[-1],
-                'Test Specificity': test_result[-2],
-                'micro F1': test_result[-4],
-                'micro recall': test_result[-5],
-                'micro precision': test_result[-6],
-                "Val AUC": val_result[0],
+                "Test AUC": test_result["auc"],
+                'Test Sensitivity': test_result["sensitivity"],
+                'Test Specificity': test_result["specificity"],
+                'micro F1': test_result["f1"],
+                'micro recall': test_result["recall"],
+                'micro precision': test_result["precision"],
+                'TN': test_result["tn"],
+                'FP': test_result["fp"],
+                'FN': test_result["fn"],
+                'TP': test_result["tp"],
+                'Confusion Matrix': test_result["confusion_matrix"],
+                "Val AUC": val_result["auc"],
                 "Val Loss": self.val_loss.avg,
+                "Is Best Val Epoch": is_best,
+                "Best Val AUC So Far": best_val_auc,
             })
 
         if self.save_learnable_graph:

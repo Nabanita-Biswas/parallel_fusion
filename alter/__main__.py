@@ -1,12 +1,24 @@
 from datetime import datetime
-import wandb
 import hydra
+import torch
+import random
+import numpy as np
 from omegaconf import DictConfig, open_dict
 from .dataset import dataset_factory
 from .models import model_factory
 from .components import lr_scheduler_factory, optimizers_factory, logger_factory
 from .training import training_factory
+from .utils.wandb_compat import wandb
 from datetime import datetime
+
+
+def set_seed(seed: int):
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed(seed)
+        torch.cuda.manual_seed_all(seed)
 
 
 def model_training(cfg: DictConfig):
@@ -29,6 +41,10 @@ def model_training(cfg: DictConfig):
 
 @hydra.main(version_base=None, config_path="conf", config_name="config")
 def main(cfg: DictConfig):
+    with open_dict(cfg):
+        cfg.device = "cuda" if torch.cuda.is_available() else "cpu"
+    if getattr(cfg, "seed", None) is not None:
+        set_seed(int(cfg.seed))
 
     group_name = f"{cfg.dataset.name}_{cfg.model.name}_{cfg.datasz.percentage}_{cfg.preprocess.name}"
     # _{cfg.training.name}\

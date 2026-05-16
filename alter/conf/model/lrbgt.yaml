@@ -7,3 +7,7 @@ orthogonal: true
 freeze_center: true
 project_assignment: true
 pos_embed_dim: 32
+use_bga: false
+bga_patch_size: 16
+bga_use_patch_attn: true
+bga_dropout: 0.1

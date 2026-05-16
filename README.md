@@ -1,34 +1,216 @@
 # ALTER
 
-## Abstract
+Local working copy of `ALTER` (Adaptive Long-range aware TransformER) for brain graph classification on ABIDE-style data.
 
-Understanding communication and information processing among brain regions of interest (ROIs) is highly dependent on long-range connectivity, which plays a crucial role in facilitating diverse functional neural integration across the entire brain. However, previous studies generally focused on the short-range dependencies within brain networks while neglecting the long-range dependencies, limiting an integrated understanding of brain-wide communication. To address this limitation, we propose Adaptive Long-range aware TransformER (ALTER), a brain graph transformer to capture long-range dependencies between brain ROIs utilizing biased random walk. Specifically, we present a novel long-range aware strategy to explicitly capture long-range dependencies between brain ROIs. By guiding the walker towards the next hop with higher correlation value, our strategy simulates the real-world brain-wide communication. Furthermore, by employing the transformer framework, ALERT adaptively integrates both short- and long-range dependencies between brain ROIs, enabling an integrated understanding of multi-level communication across the entire brain. Extensive experiments on ABIDE and ADNI datasets demonstrate that ALTER consistently outperforms generalized state-of-the-art graph learning methods (including SAN, Graphormer, GraphTrans, and LRGNN) and other graph learning based brain network analysis methods (including FBNETGEN, BrainNetGNN, BrainGNN, and BrainNETTF) in neurological disease diagnosis.
-Cases of long-range dependencies are also presented to further illustrate the effectiveness of ALTER.
+This repository is set up to run directly on the local dataset folders in:
 
-![teaser](https://anonymous.4open.science/r/ALTER-72B0/figure/figure1.jpg)
+- `/home/user/ankit/Brain_graph/ABIDE_data/AAL`
+- `/home/user/ankit/Brain_graph/ABIDE_data/Craddock`
+- `/home/user/ankit/Brain_graph/ABIDE_data/Dosenbach`
 
-## Dependencies
+The current codebase has already been adapted to:
 
-- python=3.9
-- cudatoolkit=11.3
-- torchvision=0.13.1
-- pytorch=1.12.1
-- torchaudio=0.12.1
-- wandb=0.13.1
-- scikit-learn=1.1.1
-- pandas=1.4.3
-- hydra-core=1.2.0
+- load an atlas folder directly instead of requiring a single `abide.npy`
+- run without mandatory `wandb`
+- run on either CPU or GPU
+- support newer PyTorch transformer APIs
+- print final test metrics through a helper shell script
 
-## Installation
+## Project Layout
 
-```html
-conda create --name alter python=3.9
-conda install pytorch torchvision torchaudio cudatoolkit=11.3 -c pytorch
-conda install -c conda-forge wandb
+```text
+ALTER/
+├── alter/
+│   ├── __main__.py              # Hydra entrypoint
+│   ├── conf/                    # Dataset, model, optimizer, training configs
+│   ├── dataset/                 # ABIDE data loading and splitting
+│   ├── models/                  # ALTER / BrainNetworkTransformer and baselines
+│   ├── training/                # Training loop and metrics
+│   └── utils/
+├── figure/
+├── result/                      # Saved run outputs
+├── outputs/                     # Hydra outputs
+└── run_alter_with_metrics.sh    # End-to-end runner + metrics printer
 ```
 
-## Usage
+## Expected Dataset Format
 
-- Run the following command to train the model.
-```html
-python -m alter model=lrbgt dataset=ABIDE
+Each atlas folder under `ABIDE_data` should contain:
+
+```text
+<atlas>/
+├── X.npz
+├── Y.npy
+└── demographics.csv
+```
+
+Meaning:
+
+- `X.npz`: one `(ROIs x timepoints)` matrix per subject
+- `Y.npy`: subject labels
+- `demographics.csv`: metadata including `SITE_ID`
+
+The local loader reads these files directly and computes:
+
+- normalized ROI time series
+- subject-level Pearson correlation matrices
+- site labels for stratified splitting
+
+## Environment
+
+The local runner assumes a conda environment named `gnn`.
+
+Minimum packages needed:
+
+- `python`
+- `torch`
+- `numpy`
+- `scikit-learn`
+- `pandas`
+- `hydra-core`
+- `omegaconf`
+
+Example setup:
+
+```bash
+conda create -n gnn python=3.8 -y
+conda activate gnn
+pip install torch torchvision torchaudio
+pip install numpy pandas scikit-learn hydra-core omegaconf
+```
+
+## How the Data Is Split
+
+For `ALTER`, the dataset split is:
+
+- train: `70%`
+- validation: `10%`
+- test: `20%`
+
+This is configured in `alter/conf/dataset/ABIDE.yaml`.
+
+The current implementation uses stratified splitting by `SITE_ID`.
+
+## Run Training Directly
+
+Example with `Craddock`:
+
+```bash
+cd /home/user/ankit/Brain_graph/ALTER
+source /home/user/miniconda3/etc/profile.d/conda.sh
+conda activate gnn
+
+python3 -m alter \
+  model=lrbgt \
+  dataset=ABIDE \
+  dataset.path=/home/user/ankit/Brain_graph/ABIDE_data/Craddock \
+  repeat_time=1
+```
+
+Example with `AAL`:
+
+```bash
+python3 -m alter \
+  model=lrbgt \
+  dataset=ABIDE \
+  dataset.path=/home/user/ankit/Brain_graph/ABIDE_data/AAL \
+  repeat_time=1
+```
+
+Short smoke test:
+
+```bash
+python3 -m alter \
+  model=lrbgt \
+  dataset=ABIDE \
+  dataset.path=/home/user/ankit/Brain_graph/ABIDE_data/Craddock \
+  repeat_time=1 \
+  training.epochs=5
+```
+
+## Run End-to-End and Print Final Metrics
+
+Use the helper script:
+
+```bash
+cd /home/user/ankit/Brain_graph/ALTER
+./run_alter_with_metrics.sh
+```
+
+Default behavior:
+
+- atlas: `Craddock`
+- env: `gnn`
+- model: `lrbgt`
+- epochs: `200`
+- repeat_time: `1`
+
+The script prints:
+
+- `AUC`
+- `ROC-AUC`
+- `F1_score`
+- `Sensitivity`
+- `Specificity`
+
+Use another atlas:
+
+```bash
+./run_alter_with_metrics.sh /home/user/ankit/Brain_graph/ABIDE_data/AAL
+```
+
+Use fewer epochs:
+
+```bash
+EPOCHS=5 ./run_alter_with_metrics.sh
+```
+
+Use another model:
+
+```bash
+MODEL=transformer ./run_alter_with_metrics.sh /home/user/ankit/Brain_graph/ABIDE_data/Craddock
+```
+
+## Outputs
+
+Training outputs are saved in:
+
+- `result/<timestamp>/`
+- `outputs/<date>/<time>/`
+
+The main result file is:
+
+```text
+result/<timestamp>/training_process.npy
+```
+
+This file contains per-epoch metrics such as:
+
+- `Test AUC`
+- `micro F1`
+- `Test Sensitivity`
+- `Test Specificity`
+
+Model weights are saved as:
+
+```text
+result/<timestamp>/model.pt
+```
+
+## Local Notes
+
+This local checkout is not an untouched upstream copy. It includes practical fixes so the code can run in the current workspace:
+
+- direct atlas-folder loading from `ABIDE_data`
+- fallback when `wandb` is not installed
+- device handling without hard-coded `.cuda()`
+- training import cleanup
+- compatibility with newer PyTorch transformer internals
+
+Because of these changes, this repository should be treated as a runnable local adaptation of ALTER rather than a strict reproduction of the original upstream environment.
+
+## Reference
+
+Paper: `Long-range Brain Graph Transformer (ALTER)`
+
+The original method reports ABIDE experiments using the `Craddock 200` atlas and a `7:1:2` train/validation/test split.
