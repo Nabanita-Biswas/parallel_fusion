@@ -79,16 +79,19 @@ class TransPoolingEncoder(nn.Module):
         bga_patch_size=16,
         bga_use_patch_attn=True,
         bga_dropout=0.1,
+        bga_cluster_file=None,
     ):
         super().__init__()
         if use_bga:
             self.transformer = BiLevelTransformerEncoder(
                 d_model=input_feature_size,
                 nhead=4,
+                num_nodes=input_node_num,
                 dim_feedforward=hidden_size,
                 dropout=bga_dropout,
                 patch_size=bga_patch_size,
                 use_patch_attn=bga_use_patch_attn,
+                cluster_file=bga_cluster_file,
             )
         else:
             self.transformer = InterpretableTransformerEncoder(
@@ -169,7 +172,8 @@ class BrainNetworkTransformer(BaseModel):
                                     use_bga=getattr(config.model, "use_bga", False),
                                     bga_patch_size=getattr(config.model, "bga_patch_size", 16),
                                     bga_use_patch_attn=getattr(config.model, "bga_use_patch_attn", True),
-                                    bga_dropout=getattr(config.model, "bga_dropout", 0.1)))
+                                    bga_dropout=getattr(config.model, "bga_dropout", 0.1),
+                                    bga_cluster_file=getattr(config.model, "bga_cluster_file", None)))
 
         self.dim_reduction = nn.Sequential(
             nn.Linear(forward_dim, 8),

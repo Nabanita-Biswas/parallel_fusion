@@ -11,3 +11,4 @@ use_bga: false
 bga_patch_size: 16
 bga_use_patch_attn: true
 bga_dropout: 0.1
+bga_cluster_file: null
