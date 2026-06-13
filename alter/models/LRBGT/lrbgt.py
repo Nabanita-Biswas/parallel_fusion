@@ -25,10 +25,17 @@ def add_every_rrwp(data,
                   ):
     edge_index = torch.column_stack(torch.where(data > 0.0)).T.contiguous()
 
-    device = edge_index.device
+    device = data.device
+    dtype = data.dtype
     num_nodes = data.shape[0]
     edge_weight = data[edge_index[0], edge_index[1]]
-    adj = torch.sparse_coo_tensor(edge_index, edge_weight, (num_nodes, num_nodes))
+    adj = torch.sparse_coo_tensor(
+        edge_index,
+        edge_weight,
+        (num_nodes, num_nodes),
+        device=device,
+        dtype=dtype,
+    )
     adj = adj.to_dense()
     # Compute D^{-1} A:
     deg = adj.sum(dim=1)
@@ -40,7 +47,7 @@ def add_every_rrwp(data,
     pe_list = []
     i = 0
     if add_identity:
-        pe_list.append(torch.eye(num_nodes, dtype=torch.float, device=device))
+        pe_list.append(torch.eye(num_nodes, dtype=dtype, device=device))
         i = i + 1
 
     out = adj
@@ -80,9 +87,47 @@ class TransPoolingEncoder(nn.Module):
         bga_use_patch_attn=True,
         bga_dropout=0.1,
         bga_cluster_file=None,
+        bga_residual_gate=False,
+        bga_gate_init=0.25,
+        bga_gate_type="global",
+        bga_cluster_quality_weighting=False,
+        bga_cluster_quality_alpha=1.0,
+        bga_cluster_quality_min=0.25,
+        bga_parallel_fusion=False,
+        bga_parallel_dropout=0.1,
     ):
         super().__init__()
-        if use_bga:
+        self.use_bga = use_bga
+        self.bga_parallel_fusion = use_bga and bga_parallel_fusion
+        if self.bga_parallel_fusion:
+            self.alter_transformer = InterpretableTransformerEncoder(
+                d_model=input_feature_size,
+                nhead=4,
+                dim_feedforward=hidden_size,
+                batch_first=True,
+            )
+            self.bga_transformer = BiLevelTransformerEncoder(
+                d_model=input_feature_size,
+                nhead=4,
+                num_nodes=input_node_num,
+                dim_feedforward=hidden_size,
+                dropout=bga_dropout,
+                patch_size=bga_patch_size,
+                use_patch_attn=bga_use_patch_attn,
+                cluster_file=bga_cluster_file,
+                residual_gate=bga_residual_gate,
+                gate_init=bga_gate_init,
+                gate_type=bga_gate_type,
+                cluster_quality_weighting=bga_cluster_quality_weighting,
+                cluster_quality_alpha=bga_cluster_quality_alpha,
+                cluster_quality_min=bga_cluster_quality_min,
+            )
+            self.parallel_fuse = nn.Sequential(
+                nn.Linear(input_feature_size * 2, input_feature_size),
+                nn.LeakyReLU(),
+                nn.Dropout(bga_parallel_dropout),
+            )
+        elif use_bga:
             self.transformer = BiLevelTransformerEncoder(
                 d_model=input_feature_size,
                 nhead=4,
@@ -92,6 +137,12 @@ class TransPoolingEncoder(nn.Module):
                 patch_size=bga_patch_size,
                 use_patch_attn=bga_use_patch_attn,
                 cluster_file=bga_cluster_file,
+                residual_gate=bga_residual_gate,
+                gate_init=bga_gate_init,
+                gate_type=bga_gate_type,
+                cluster_quality_weighting=bga_cluster_quality_weighting,
+                cluster_quality_alpha=bga_cluster_quality_alpha,
+                cluster_quality_min=bga_cluster_quality_min,
             )
         else:
             self.transformer = InterpretableTransformerEncoder(
@@ -120,13 +171,21 @@ class TransPoolingEncoder(nn.Module):
         return self.pooling
 
     def forward(self, x):
-        x = self.transformer(x)
+        if self.bga_parallel_fusion:
+            alter_x = self.alter_transformer(x)
+            bga_x = self.bga_transformer(x)
+            fused_x = self.parallel_fuse(torch.cat([alter_x, bga_x], dim=-1))
+            x = alter_x + fused_x
+        else:
+            x = self.transformer(x)
         if self.pooling:
             x, assignment = self.dec(x)
             return x, assignment
         return x, None
 
     def get_attention_weights(self):
+        if self.bga_parallel_fusion:
+            return self.bga_transformer.get_attention_weights()
         return self.transformer.get_attention_weights()
 
     def loss(self, assignment):
@@ -173,7 +232,15 @@ class BrainNetworkTransformer(BaseModel):
                                     bga_patch_size=getattr(config.model, "bga_patch_size", 16),
                                     bga_use_patch_attn=getattr(config.model, "bga_use_patch_attn", True),
                                     bga_dropout=getattr(config.model, "bga_dropout", 0.1),
-                                    bga_cluster_file=getattr(config.model, "bga_cluster_file", None)))
+                                    bga_cluster_file=getattr(config.model, "bga_cluster_file", None),
+                                    bga_residual_gate=getattr(config.model, "bga_residual_gate", False),
+                                    bga_gate_init=getattr(config.model, "bga_gate_init", 0.25),
+                                    bga_gate_type=getattr(config.model, "bga_gate_type", "global"),
+                                    bga_cluster_quality_weighting=getattr(config.model, "bga_cluster_quality_weighting", False),
+                                    bga_cluster_quality_alpha=getattr(config.model, "bga_cluster_quality_alpha", 1.0),
+                                    bga_cluster_quality_min=getattr(config.model, "bga_cluster_quality_min", 0.25),
+                                    bga_parallel_fusion=getattr(config.model, "bga_parallel_fusion", False),
+                                    bga_parallel_dropout=getattr(config.model, "bga_parallel_dropout", 0.1)))
 
         self.dim_reduction = nn.Sequential(
             nn.Linear(forward_dim, 8),
@@ -209,10 +276,8 @@ class BrainNetworkTransformer(BaseModel):
             assignments.append(assignment)
 
         node_feature = self.dim_reduction(node_feature)
-
-        node_feature = node_feature.reshape((bz, -1))
-
-        return self.fc(node_feature)
+        graph_feature = node_feature.reshape((bz, -1))
+        return self.fc(graph_feature)
 
     def get_attention_weights(self):
         return [atten.get_attention_weights() for atten in self.attention_list]

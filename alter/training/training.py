@@ -3,7 +3,7 @@ import torch
 import numpy as np
 from pathlib import Path
 import torch.nn.functional as F
-from sklearn.metrics import roc_auc_score, confusion_matrix
+from sklearn.metrics import balanced_accuracy_score, roc_auc_score, confusion_matrix
 from sklearn.metrics import precision_recall_fscore_support, classification_report
 from alter.utils import continus_mixup_data
 from alter.utils.wandb_compat import wandb
@@ -81,7 +81,28 @@ class Train:
             # wandb.log({"LR": lr_scheduler.lr,
             #            "Iter loss": loss.item()})
 
-    def test_per_epoch(self, dataloader, loss_meter, acc_meter):
+    def _select_threshold(self, labels, probabilities):
+        metric_name = getattr(self.config.training, "threshold_metric", "f1")
+        thresholds = np.linspace(0.05, 0.95, 181)
+        best_threshold = 0.5
+        best_score = float("-inf")
+
+        for threshold in thresholds:
+            prediction = (probabilities > threshold).astype(np.int64)
+            if metric_name == "balanced_accuracy":
+                score = balanced_accuracy_score(labels, prediction)
+            elif metric_name == "f1":
+                score = precision_recall_fscore_support(
+                    labels, prediction, average='micro', zero_division=0)[2]
+            else:
+                raise ValueError("training.threshold_metric must be 'f1' or 'balanced_accuracy'")
+
+            if score > best_score:
+                best_score = score
+                best_threshold = float(threshold)
+        return best_threshold, best_score
+
+    def test_per_epoch(self, dataloader, loss_meter, acc_meter, threshold=0.5, tune_threshold=False):
         labels = []
         result = []
 
@@ -105,14 +126,18 @@ class Train:
 
         auc = roc_auc_score(labels, result)
         result, labels = np.array(result), np.array(labels)
-        result[result > 0.5] = 1
-        result[result <= 0.5] = 0
-        tn, fp, fn, tp = confusion_matrix(labels, result, labels=[0, 1]).ravel()
+        selected_threshold = threshold
+        threshold_score = None
+        if tune_threshold:
+            selected_threshold, threshold_score = self._select_threshold(labels, result)
+
+        prediction = (result > selected_threshold).astype(np.int64)
+        tn, fp, fn, tp = confusion_matrix(labels, prediction, labels=[0, 1]).ravel()
         metric = precision_recall_fscore_support(
-            labels, result, average='micro')
+            labels, prediction, average='micro', zero_division=0)
 
         report = classification_report(
-            labels, result, output_dict=True, zero_division=0)
+            labels, prediction, output_dict=True, zero_division=0)
 
         recall = [0, 0]
         for k in report:
@@ -120,6 +145,7 @@ class Train:
                 recall[int(float(k))] = report[k]['recall']
         return {
             "auc": auc,
+            "accuracy": float((prediction == labels).mean() * 100.0),
             "precision": metric[0],
             "recall": metric[1],
             "f1": metric[2],
@@ -131,6 +157,8 @@ class Train:
             "fn": int(fn),
             "tp": int(tp),
             "confusion_matrix": [[int(tn), int(fp)], [int(fn), int(tp)]],
+            "threshold": selected_threshold,
+            "threshold_score": threshold_score,
         }
 
     def generate_save_learnable_matrix(self):
@@ -169,21 +197,25 @@ class Train:
         for epoch in range(self.epochs):
             self.reset_meters()
             self.train_per_epoch(self.optimizers[0], self.lr_schedulers[0])
+            tune_threshold = getattr(self.config.training, "tune_threshold", False)
             val_result = self.test_per_epoch(self.val_dataloader,
-                                             self.val_loss, self.val_accuracy)
+                                             self.val_loss, self.val_accuracy,
+                                             tune_threshold=tune_threshold)
 
             test_result = self.test_per_epoch(self.test_dataloader,
-                                              self.test_loss, self.test_accuracy)
+                                              self.test_loss, self.test_accuracy,
+                                              threshold=val_result["threshold"])
 
             self.logger.info(" | ".join([
                 f'Epoch[{epoch}/{self.epochs}]',
                 f'Train Loss:{self.train_loss.avg: .3f}',
                 f'Train Accuracy:{self.train_accuracy.avg: .3f}%',
                 f'Test Loss:{self.test_loss.avg: .3f}',
-                f'Test Accuracy:{self.test_accuracy.avg: .3f}%',
+                f'Test Accuracy:{test_result["accuracy"]: .3f}%',
                 f'Val AUC:{val_result["auc"]:.4f}',
                 f'Test AUC:{test_result["auc"]:.4f}',
                 f'Test Sen:{test_result["sensitivity"]:.4f}',
+                f'Thr:{test_result["threshold"]:.3f}',
                 f'LR:{self.lr_schedulers[0].lr:.4f}'
             ]))
 
@@ -191,7 +223,7 @@ class Train:
                 "Train Loss": self.train_loss.avg,
                 "Train Accuracy": self.train_accuracy.avg,
                 "Test Loss": self.test_loss.avg,
-                "Test Accuracy": self.test_accuracy.avg,
+                "Test Accuracy": test_result["accuracy"],
                 "Val AUC": val_result["auc"],
                 "Test AUC": test_result["auc"],
                 'Test Sensitivity': test_result["sensitivity"],
@@ -213,7 +245,7 @@ class Train:
                 "Train Loss": self.train_loss.avg,
                 "Train Accuracy": self.train_accuracy.avg,
                 "Test Loss": self.test_loss.avg,
-                "Test Accuracy": self.test_accuracy.avg,
+                "Test Accuracy": test_result["accuracy"],
                 "Test AUC": test_result["auc"],
                 'Test Sensitivity': test_result["sensitivity"],
                 'Test Specificity': test_result["specificity"],
@@ -225,6 +257,8 @@ class Train:
                 'FN': test_result["fn"],
                 'TP': test_result["tp"],
                 'Confusion Matrix': test_result["confusion_matrix"],
+                'Threshold': test_result["threshold"],
+                'Val Threshold Score': val_result["threshold_score"],
                 "Val AUC": val_result["auc"],
                 "Val Loss": self.val_loss.avg,
                 "Is Best Val Epoch": is_best,

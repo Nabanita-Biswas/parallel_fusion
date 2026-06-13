@@ -1,0 +1,9 @@
+group,count,mean_shift_norm,std_shift_norm
+control_bga_correct_metis_wrong,39,45.071117,24.886066
+control_both_correct,146,53.641811,27.303707
+control_both_wrong,147,50.823292,34.938953
+control_metis_correct_bga_wrong,66,43.325462,20.725771
+disease_bga_correct_metis_wrong,78,49.896385,19.316721
+disease_both_correct,263,48.962006,27.572468
+disease_both_wrong,77,53.791954,29.301502
+disease_metis_correct_bga_wrong,40,54.657173,36.799618

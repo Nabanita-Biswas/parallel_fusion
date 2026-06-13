@@ -25,10 +25,17 @@ def add_every_rrwp(data,
                   ):
     edge_index = torch.column_stack(torch.where(data > 0.0)).T.contiguous()
 
-    device = edge_index.device
+    device = data.device
+    dtype = data.dtype
     num_nodes = data.shape[0]
     edge_weight = data[edge_index[0], edge_index[1]]
-    adj = torch.sparse_coo_tensor(edge_index, edge_weight, (num_nodes, num_nodes))
+    adj = torch.sparse_coo_tensor(
+        edge_index,
+        edge_weight,
+        (num_nodes, num_nodes),
+        device=device,
+        dtype=dtype,
+    )
     adj = adj.to_dense()
     # Compute D^{-1} A:
     deg = adj.sum(dim=1)
@@ -40,7 +47,7 @@ def add_every_rrwp(data,
     pe_list = []
     i = 0
     if add_identity:
-        pe_list.append(torch.eye(num_nodes, dtype=torch.float, device=device))
+        pe_list.append(torch.eye(num_nodes, dtype=dtype, device=device))
         i = i + 1
 
     out = adj
@@ -51,7 +58,7 @@ def add_every_rrwp(data,
             out = out @ adj
             pe_list.append(out)
 
-    pe = torch.stack(pe_list, dim=-1).cuda()  # n x n x k
+    pe = torch.stack(pe_list, dim=-1)  # n x n x k
 
     abs_pe = pe.diagonal().transpose(0, 1)  # n x k
 

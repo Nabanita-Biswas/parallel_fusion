@@ -1,0 +1,9 @@
+group,count,mean_bga_prob,mean_metis_prob,mean_prob_delta_metis_minus_bga,mean_seq_ratio,mean_metis_ratio,mean_ratio_delta_metis_minus_seq
+control_bga_correct_metis_wrong,39,0.400054,0.644471,0.244417,0.983447,1.189208,0.205762
+control_both_correct,146,0.287024,0.255045,-0.031979,0.984487,1.189978,0.205491
+control_both_wrong,147,0.650546,0.661470,0.010924,0.983674,1.190992,0.207318
+control_metis_correct_bga_wrong,66,0.599862,0.348212,-0.251650,0.983552,1.196462,0.212911
+disease_bga_correct_metis_wrong,78,0.592518,0.366678,-0.225841,0.983967,1.189099,0.205132
+disease_both_correct,263,0.713744,0.717392,0.003648,0.984519,1.196672,0.212153
+disease_both_wrong,77,0.326315,0.269880,-0.056435,0.980976,1.190900,0.209924
+disease_metis_correct_bga_wrong,40,0.373879,0.654841,0.280963,0.987335,1.205961,0.218626

@@ -1,0 +1,9 @@
+category,count
+disease_both_correct,263
+control_both_wrong,147
+control_both_correct,146
+disease_bga_correct_metis_wrong,78
+disease_both_wrong,77
+control_metis_correct_bga_wrong,66
+disease_metis_correct_bga_wrong,40
+control_bga_correct_metis_wrong,39

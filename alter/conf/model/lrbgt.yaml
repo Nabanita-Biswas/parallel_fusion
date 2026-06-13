@@ -12,3 +12,11 @@ bga_patch_size: 16
 bga_use_patch_attn: true
 bga_dropout: 0.1
 bga_cluster_file: null
+bga_residual_gate: false
+bga_gate_init: 0.25
+bga_gate_type: global  # global, node, cluster
+bga_cluster_quality_weighting: false
+bga_cluster_quality_alpha: 1.0
+bga_cluster_quality_min: 0.25
+bga_parallel_fusion: false
+bga_parallel_dropout: 0.1

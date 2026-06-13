@@ -1,0 +1,9 @@
+group,plot_label,label_type,count,bga_to_metis_centroid_distance,mean_sample_bga_to_metis_shift,std_sample_bga_to_metis_shift
+control_bga_correct_metis_wrong,Control | BGA correct | METIS wrong,control,39,18.275982,45.071117,24.886066
+control_metis_correct_bga_wrong,Control | BGA wrong | METIS correct,control,66,16.161612,43.325462,20.725771
+control_both_correct,Control | BGA correct | METIS correct,control,146,18.895933,53.641811,27.303707
+control_both_wrong,Control | BGA wrong | METIS wrong,control,147,20.423323,50.823292,34.938953
+disease_bga_correct_metis_wrong,Disease | BGA correct | METIS wrong,disease,78,21.562351,49.896385,19.316721
+disease_metis_correct_bga_wrong,Disease | BGA wrong | METIS correct,disease,40,27.360773,54.657173,36.799618
+disease_both_correct,Disease | BGA correct | METIS correct,disease,263,15.685704,48.962006,27.572468
+disease_both_wrong,Disease | BGA wrong | METIS wrong,disease,77,18.926495,53.791954,29.301502
