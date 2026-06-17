@@ -1,102 +1,78 @@
-# ALTER
+# ALTER: BGA, RRWP, and Parallel Fusion Experiments
 
-Local working copy of `ALTER` (Adaptive Long-range aware TransformER) for brain graph classification on ABIDE-style data.
+This repository is a working research snapshot of the `ALTER` codebase with modifications for:
 
-This repository is set up to run directly on the local dataset folders in:
+- BGA-based cluster-aware modeling
+- RRWP positional encoding controls
+- parallel fusion readout experiments
+- 10-fold label-stratified ABIDE evaluation
+- analysis and failure-analysis utilities
 
-- `/home/user/ankit/Brain_graph/ABIDE_data/AAL`
-- `/home/user/ankit/Brain_graph/ABIDE_data/Craddock`
-- `/home/user/ankit/Brain_graph/ABIDE_data/Dosenbach`
+This branch is being used as an experiment checkpoint for the `RRWP_before_METIS` stage.
 
-The current codebase has already been adapted to:
+## Repository Layout
 
-- load an atlas folder directly instead of requiring a single `abide.npy`
-- run without mandatory `wandb`
-- run on either CPU or GPU
-- support newer PyTorch transformer APIs
-- print final test metrics through a helper shell script
+Main code:
 
-## Project Layout
+- `alter/` - core training package
+- `alter/conf/` - Hydra configs for dataset, model, optimizer, and training
+- `alter/models/LRBGT/` - LRBGT / BrainNetworkTransformer implementation
+- `alter/training/` - training loop and evaluation logic
 
-```text
-ALTER/
-├── alter/
-│   ├── __main__.py              # Hydra entrypoint
-│   ├── conf/                    # Dataset, model, optimizer, training configs
-│   ├── dataset/                 # ABIDE data loading and splitting
-│   ├── models/                  # ALTER / BrainNetworkTransformer and baselines
-│   ├── training/                # Training loop and metrics
-│   └── utils/
-├── figure/
-├── result/                      # Saved run outputs
-├── outputs/                     # Hydra outputs
-└── run_alter_with_metrics.sh    # End-to-end runner + metrics printer
-```
+Useful scripts:
 
-## Expected Dataset Format
+- `run_alter_with_metrics.sh` - single-run training wrapper with metrics summary
+- `run_alter_label_cv_10fold.sh` - 10-fold evaluation driver
+- `run_alter_bga_multiseed.sh` - multi-seed BGA runs
+- `summarize_alter_cv10fold.py` - summarize cross-validation runs
+- `summarize_alter_bga_multiseed.py` - summarize multiseed runs
+- `compare_alter_cv10fold_summaries.py` - compare ALTER variants
 
-Each atlas folder under `ABIDE_data` should contain:
+Analysis artifacts in this snapshot:
 
-```text
-<atlas>/
-├── X.npz
-├── Y.npy
-└── demographics.csv
-```
-
-Meaning:
-
-- `X.npz`: one `(ROIs x timepoints)` matrix per subject
-- `Y.npy`: subject labels
-- `demographics.csv`: metadata including `SITE_ID`
-
-The local loader reads these files directly and computes:
-
-- normalized ROI time series
-- subject-level Pearson correlation matrices
-- site labels for stratified splitting
+- `experiments/`
+- `failure_analysis/`
+- `run_logs/`
+- summary CSV files at the repository root
 
 ## Environment
 
-The local runner assumes a conda environment named `gnn`.
+The scripts in this repo expect a Conda environment named `gnn`.
 
-Minimum packages needed:
-
-- `python`
-- `torch`
-- `numpy`
-- `scikit-learn`
-- `pandas`
-- `hydra-core`
-- `omegaconf`
-
-Example setup:
+Example:
 
 ```bash
-conda create -n gnn python=3.8 -y
+source /home/user/miniconda3/etc/profile.d/conda.sh
 conda activate gnn
-pip install torch torchvision torchaudio
-pip install numpy pandas scikit-learn hydra-core omegaconf
 ```
 
-## How the Data Is Split
+## Main Training Entry Point
 
-For `ALTER`, the dataset split is:
-
-- train: `70%`
-- validation: `10%`
-- test: `20%`
-
-This is configured in `alter/conf/dataset/ABIDE.yaml`.
-
-The current implementation uses stratified splitting by `SITE_ID`.
-
-## Run Training Directly
-
-Example with `Craddock`:
+The core entry point is:
 
 ```bash
-cd /home/user/ankit/Brain_graph/ALTER
+python3 -m alter
+```
+
+The current Hydra defaults are driven by:
+
+- `alter/conf/config.yaml`
+- `alter/conf/model/lrbgt.yaml`
+- `alter/conf/dataset/ABIDE.yaml`
+
+Important default values:
+
+- model: `lrbgt`
+- dataset: `ABIDE`
+- default dataset path: `/home/user/ankit/Brain_graph/ABIDE_data/Craddock`
+- default split path: `/home/user/ankit/Brain_graph/common_splits/abide_craddock_site_70_10_20_seed42.npz`
+
+## Single Run Commands
+
+### 1. Baseline ALTER / LRBGT
+
+```bash
+cd /home/user/ankit/Brain_graph1/ALTER
 source /home/user/miniconda3/etc/profile.d/conda.sh
 conda activate gnn
 
@@ -104,113 +80,139 @@ python3 -m alter \
   model=lrbgt \
   dataset=ABIDE \
   dataset.path=/home/user/ankit/Brain_graph/ABIDE_data/Craddock \
-  repeat_time=1
-```
-
-Example with `AAL`:
-
-```bash
-python3 -m alter \
-  model=lrbgt \
-  dataset=ABIDE \
-  dataset.path=/home/user/ankit/Brain_graph/ABIDE_data/AAL \
-  repeat_time=1
-```
-
-Short smoke test:
-
-```bash
-python3 -m alter \
-  model=lrbgt \
-  dataset=ABIDE \
-  dataset.path=/home/user/ankit/Brain_graph/ABIDE_data/Craddock \
+  dataset.split_path=/home/user/ankit/Brain_graph/common_splits/abide_craddock_site_70_10_20_seed42.npz \
   repeat_time=1 \
-  training.epochs=5
+  seed=42 \
+  training.epochs=200
 ```
 
-## Run End-to-End and Print Final Metrics
-
-Use the helper script:
+### 2. Convenience wrapper with final metrics
 
 ```bash
-cd /home/user/ankit/Brain_graph/ALTER
-./run_alter_with_metrics.sh
+cd /home/user/ankit/Brain_graph1/ALTER
+bash run_alter_with_metrics.sh /home/user/ankit/Brain_graph/ABIDE_data/Craddock
 ```
 
-Default behavior:
+This wrapper:
+
+- activates the `gnn` Conda environment
+- runs `python3 -m alter`
+- finds the latest result directory
+- prints the final AUC, F1, sensitivity, and specificity
+
+## 10-Fold Cross-Validation
+
+The main 10-fold launcher is:
+
+```bash
+cd /home/user/ankit/Brain_graph1/ALTER
+bash run_alter_label_cv_10fold.sh
+```
+
+By default this script uses:
 
 - atlas: `Craddock`
-- env: `gnn`
-- model: `lrbgt`
-- epochs: `200`
-- repeat_time: `1`
+- fold directory under `/home/user/ankit/Brain_graph1/common_splits/Craddock/`
+- bundle path under `/home/user/ankit/Brain_graph1/common_splits/Craddock/`
+- `EPOCHS=200`
+- `MODEL_NAME=lrbgt`
 
-The script prints:
+## BGA Variants
 
-- `AUC`
-- `ROC-AUC`
-- `F1_score`
-- `Sensitivity`
-- `Specificity`
-
-Use another atlas:
+### 1. BGA only
 
 ```bash
-./run_alter_with_metrics.sh /home/user/ankit/Brain_graph/ABIDE_data/AAL
+cd /home/user/ankit/Brain_graph1/ALTER
+USE_BGA=true \
+BGA_READOUT_MODE=bga_only \
+bash run_alter_label_cv_10fold.sh
 ```
 
-Use fewer epochs:
+### 2. BGA with parallel fusion
 
 ```bash
-EPOCHS=5 ./run_alter_with_metrics.sh
+cd /home/user/ankit/Brain_graph1/ALTER
+USE_BGA=true \
+BGA_PARALLEL_FUSION=true \
+BGA_READOUT_MODE=parallel_fusion \
+bash run_alter_label_cv_10fold.sh
 ```
 
-Use another model:
+### 3. BGA with residual gate
 
 ```bash
-MODEL=transformer ./run_alter_with_metrics.sh /home/user/ankit/Brain_graph/ABIDE_data/Craddock
+cd /home/user/ankit/Brain_graph1/ALTER
+USE_BGA=true \
+BGA_RESIDUAL_GATE=true \
+BGA_GATE_TYPE=global \
+BGA_GATE_INIT=0.25 \
+bash run_alter_label_cv_10fold.sh
 ```
 
-## Outputs
+## RRWP Settings
 
-Training outputs are saved in:
+The model config currently uses:
 
-- `result/<timestamp>/`
-- `outputs/<date>/<time>/`
-
-The main result file is:
-
-```text
-result/<timestamp>/training_process.npy
+```yaml
+pos_encoding: rrwp
+pos_embed_dim: 32
 ```
 
-This file contains per-epoch metrics such as:
+To run with RRWP-aware cluster generation in the CV launcher:
 
-- `Test AUC`
-- `micro F1`
-- `Test Sensitivity`
-- `Test Specificity`
-
-Model weights are saved as:
-
-```text
-result/<timestamp>/model.pt
+```bash
+cd /home/user/ankit/Brain_graph1/ALTER
+USE_BGA=true \
+USE_METIS_CLUSTERS=true \
+METIS_USE_RRWP_EMBEDDING=true \
+METIS_RRWP_DIM=32 \
+METIS_RRWP_FEATURE_WEIGHT=0.2 \
+bash run_alter_label_cv_10fold.sh
 ```
 
-## Local Notes
+## METIS / Soft Membership Options
 
-This local checkout is not an untouched upstream copy. It includes practical fixes so the code can run in the current workspace:
+The CV launcher supports:
 
-- direct atlas-folder loading from `ABIDE_data`
-- fallback when `wandb` is not installed
-- device handling without hard-coded `.cuda()`
-- training import cleanup
-- compatibility with newer PyTorch transformer internals
+- hard METIS clusters
+- RRWP-augmented cluster generation
+- disease-aware METIS
+- soft cluster overlap
 
-Because of these changes, this repository should be treated as a runnable local adaptation of ALTER rather than a strict reproduction of the original upstream environment.
+Example:
 
-## Reference
+```bash
+cd /home/user/ankit/Brain_graph1/ALTER
+USE_BGA=true \
+USE_METIS_CLUSTERS=true \
+METIS_TOP_K=12 \
+METIS_SOFT_MEMBERSHIP=true \
+METIS_SOFT_OVERLAP_COUNT=1 \
+METIS_SOFT_MIN_RATIO=0.75 \
+METIS_SOFT_SECONDARY_WEIGHT=0.5 \
+bash run_alter_label_cv_10fold.sh
+```
 
-Paper: `Long-range Brain Graph Transformer (ALTER)`
+## Multiseed BGA Runs
 
-The original method reports ABIDE experiments using the `Craddock 200` atlas and a `7:1:2` train/validation/test split.
+```bash
+cd /home/user/ankit/Brain_graph1/ALTER
+bash run_alter_bga_multiseed.sh
+```
+
+## Summaries and Comparisons
+
+After runs complete, useful commands include:
+
+```bash
+cd /home/user/ankit/Brain_graph1/ALTER
+python3 summarize_alter_cv10fold.py
+python3 summarize_alter_bga_multiseed.py
+python3 compare_alter_cv10fold_summaries.py
+```
+
+## Notes
+
+- This repository snapshot intentionally includes experiment outputs, summaries, and failure-analysis files tracked at this stage.
+- The working branch name for this checkpoint is `RRWP_before_METIS`.
+- The codebase uses Hydra configuration overrides heavily, so most experiment changes are expressed directly on the command line.

@@ -93,11 +93,19 @@ class TransPoolingEncoder(nn.Module):
         bga_cluster_quality_weighting=False,
         bga_cluster_quality_alpha=1.0,
         bga_cluster_quality_min=0.25,
+        bga_readout_mode="auto",
         bga_parallel_fusion=False,
         bga_parallel_dropout=0.1,
     ):
         super().__init__()
         self.use_bga = use_bga
+        if bga_readout_mode not in {"auto", "parallel_fusion", "bga_only"}:
+            raise ValueError("bga_readout_mode must be 'auto', 'parallel_fusion', or 'bga_only'")
+        if bga_readout_mode == "parallel_fusion":
+            bga_parallel_fusion = True
+        if bga_readout_mode == "bga_only":
+            bga_parallel_fusion = False
+        self.bga_readout_mode = bga_readout_mode
         self.bga_parallel_fusion = use_bga and bga_parallel_fusion
         if self.bga_parallel_fusion:
             self.alter_transformer = InterpretableTransformerEncoder(
@@ -239,6 +247,7 @@ class BrainNetworkTransformer(BaseModel):
                                     bga_cluster_quality_weighting=getattr(config.model, "bga_cluster_quality_weighting", False),
                                     bga_cluster_quality_alpha=getattr(config.model, "bga_cluster_quality_alpha", 1.0),
                                     bga_cluster_quality_min=getattr(config.model, "bga_cluster_quality_min", 0.25),
+                                    bga_readout_mode=getattr(config.model, "bga_readout_mode", "auto"),
                                     bga_parallel_fusion=getattr(config.model, "bga_parallel_fusion", False),
                                     bga_parallel_dropout=getattr(config.model, "bga_parallel_dropout", 0.1)))
 

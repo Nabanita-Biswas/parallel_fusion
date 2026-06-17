@@ -18,5 +18,6 @@ bga_gate_type: global  # global, node, cluster
 bga_cluster_quality_weighting: false
 bga_cluster_quality_alpha: 1.0
 bga_cluster_quality_min: 0.25
+bga_readout_mode: auto  # auto, parallel_fusion, bga_only
 bga_parallel_fusion: false
 bga_parallel_dropout: 0.1

@@ -78,10 +78,12 @@ def require_neuro_packages() -> tuple[Any, Any, Any, Any]:
     return nib, datasets, image, ndimage
 
 
-def get_path(obj: Any) -> str:
+def get_path(obj: Any) -> Any:
     if isinstance(obj, (list, tuple)):
-        return str(obj[0])
-    return str(obj)
+        return get_path(obj[0])
+    if isinstance(obj, Path):
+        return str(obj)
+    return obj
 
 
 def atlas_paths(obj: Any, key: str) -> list[str]:
@@ -91,8 +93,8 @@ def atlas_paths(obj: Any, key: str) -> list[str]:
     return [str(value)]
 
 
-def load_data(nib: Any, path: str) -> tuple[np.ndarray, Any]:
-    img = nib.load(path)
+def load_data(nib: Any, path: Any) -> tuple[np.ndarray, Any]:
+    img = nib.load(str(path)) if isinstance(path, (str, Path)) else path
     return np.asarray(img.dataobj), img
 
 
@@ -141,7 +143,7 @@ def top_overlap(mask: np.ndarray, ref_data: np.ndarray, labels: list[str], ignor
     return label_name(top_id), top_frac, "; ".join(top3)
 
 
-def resample_ref(image: Any, ref_img: Any, source_img: Any) -> Any:
+def resample_ref(image: Any, source_img: Any, ref_img: Any) -> Any:
     return image.resample_to_img(source_img, ref_img, interpolation="nearest", force_resample=True, copy_header=True)
 
 
@@ -170,7 +172,8 @@ def main() -> None:
 
     cort_img = resample_ref(image, get_path(cortical.maps), crad_img)
     sub_img = resample_ref(image, get_path(subcortical.maps), crad_img)
-    yeo_img = resample_ref(image, str(yeo.thick_7), crad_img)
+    yeo_map = getattr(yeo, "thick_7", None) or getattr(yeo, "maps")
+    yeo_img = resample_ref(image, get_path(yeo_map), crad_img)
 
     cort_data = np.asarray(cort_img.dataobj)
     sub_data = np.asarray(sub_img.dataobj)
