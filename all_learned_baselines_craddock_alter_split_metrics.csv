@@ -1,0 +1,11 @@
+model_family,model,repo_or_runner,status,epochs_run,auc_roc,f1_score,sensitivity,specificity,tn,fp,fn,tp,confusion_matrix,notes
+ALTER,brainnetcnn,ALTER,completed,200,0.695676,0.647059,0.681818,0.609756,25,16,14,30,"[[25, 16], [14, 30]]","Best-validation checkpoint on shared ALTER site-stratified split"
+ALTER,transformer,ALTER,completed,200,0.671286,0.611765,0.522727,0.707317,29,12,21,23,"[[29, 12], [21, 23]]","Best-validation checkpoint on shared ALTER site-stratified split"
+ALTER,brainnetcnn_bga,ALTER+BGA,completed,200,0.724501,0.682353,0.750000,0.609756,25,16,11,33,"[[25, 16], [11, 33]]","Best-validation checkpoint on shared ALTER site-stratified split with BGA enabled"
+ALTER,brainnetcnn_bga_multiseed_mean,ALTER+BGA,completed_multiseed_3,200,0.698817,0.631373,0.674242,0.585366,,,,,,"3-seed mean on shared ALTER site-stratified split with BGA enabled; std accuracy=0.029346, val_auc=0.006538, test_auc=0.008050, f1=0.029346, sensitivity=0.157823, specificity=0.121135"
+BrainNETTF,brainnetcnn,BrainNETTF,completed,200,0.658537,0.611765,0.659091,0.560976,23,18,15,29,"[[23, 18], [15, 29]]","Best-validation checkpoint on shared ALTER site-stratified split"
+BrainNETTF,fbnetgen,BrainNETTF,completed,200,0.634701,0.529412,0.522727,0.536585,22,19,21,23,"[[22, 19], [21, 23]]","Best-validation checkpoint on shared ALTER site-stratified split"
+BrainNETTF,transformer,BrainNETTF,completed,200,0.734479,0.647059,0.818182,0.463415,19,22,8,36,"[[19, 22], [8, 36]]","Best-validation checkpoint on shared ALTER site-stratified split"
+Specialized,BrainGNN,BrainGNN_Pytorch,completed_smoke,1,0.541574,0.596491,0.772727,0.121951,5,36,10,34,"[[5, 36], [10, 34]]","1-epoch adapted run on shared ALTER site-stratified split"
+Specialized,A-GCL,A-GCL_fixed_split,completed_smoke,1,0.484479,0.522727,0.522727,0.487805,20,21,21,23,"[[20, 21], [21, 23]]","1-epoch adapted run on shared ALTER site-stratified split"
+Specialized,ContrastPool,ContrastPool_fixed_split,completed,100,0.611419,0.651685,0.659091,0.609756,25,16,15,29,"[[25, 16], [15, 29]]","100-epoch adapted run on shared ALTER site-stratified split"

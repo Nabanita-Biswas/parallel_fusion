@@ -1,0 +1,10 @@
+reference_model,comparison_model,repo_or_runner,accuracy,auc_roc,f1_score,sensitivity,specificity,confusion_matrix,delta_accuracy_vs_reference,delta_auc_roc_vs_reference,delta_f1_vs_reference,delta_sensitivity_vs_reference,delta_specificity_vs_reference
+ALTER brainnetcnn,ALTER transformer,ALTER,0.611765,0.671286,0.611765,0.522727,0.707317,"[[29, 12], [21, 23]]",-0.058823,-0.024390,-0.035294,-0.159091,0.097561
+ALTER brainnetcnn,ALTER brainnetcnn_bga,ALTER+BGA,0.682353,0.724501,0.682353,0.750000,0.609756,"[[25, 16], [11, 33]]",0.035294,0.028825,0.035294,0.068182,0.000000
+ALTER brainnetcnn,ALTER brainnetcnn_bga (3-seed mean),ALTER+BGA (3-seed mean),0.631373,0.698817,0.631373,0.674242,0.585366,N/A (aggregate mean),-0.015686,0.003141,-0.015686,-0.007576,-0.024390
+ALTER brainnetcnn,BrainNETTF brainnetcnn,BrainNETTF,0.611765,0.658537,0.611765,0.659091,0.560976,"[[23, 18], [15, 29]]",-0.058823,-0.037139,-0.035294,-0.022727,-0.048780
+ALTER brainnetcnn,BrainNETTF fbnetgen,BrainNETTF,0.529412,0.634701,0.529412,0.522727,0.536585,"[[22, 19], [21, 23]]",-0.141176,-0.060975,-0.117647,-0.159091,-0.073171
+ALTER brainnetcnn,BrainNETTF transformer,BrainNETTF,0.647059,0.734479,0.647059,0.818182,0.463415,"[[19, 22], [8, 36]]",-0.023529,0.038803,0.000000,0.136364,-0.146341
+ALTER brainnetcnn,BrainGNN,BrainGNN_Pytorch,0.458824,0.541574,0.596491,0.772727,0.121951,"[[5, 36], [10, 34]]",-0.211764,-0.154102,-0.050568,0.090909,-0.487805
+ALTER brainnetcnn,A-GCL,A-GCL_fixed_split,0.505882,0.484479,0.522727,0.522727,0.487805,"[[20, 21], [21, 23]]",-0.164706,-0.211197,-0.124332,-0.159091,-0.121951
+ALTER brainnetcnn,ContrastPool,ContrastPool_fixed_split,0.635294,0.611419,0.651685,0.659091,0.609756,"[[25, 16], [15, 29]]",-0.035294,-0.084257,0.004626,-0.022727,0.000000

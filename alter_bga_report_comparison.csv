@@ -1,0 +1,4 @@
+variant,runner,accuracy,auc_roc,f1_score,sensitivity,specificity,confusion_matrix,delta_accuracy_vs_alter,delta_auc_roc_vs_alter,delta_f1_vs_alter,delta_sensitivity_vs_alter,delta_specificity_vs_alter,notes
+ALTER,ALTER,0.647059,0.695676,0.647059,0.681818,0.609756,"[[25, 16], [14, 30]]",0.000000,0.000000,0.000000,0.000000,0.000000,Original ALTER brainnetcnn baseline on shared site-stratified Craddock split
+ALTER+BGA best_single_run,ALTER+BGA,0.682353,0.724501,0.682353,0.750000,0.609756,"[[25, 16], [11, 33]]",0.035294,0.028825,0.035294,0.068182,0.000000,Best single BGA-enabled run; best-validation checkpoint
+ALTER+BGA mean_3_seed,ALTER+BGA,0.631373,0.698817,0.631373,0.674242,0.585366,N/A (aggregate mean; see alter_bga_multiseed_summary.csv),-0.015686,0.003141,-0.015686,-0.007576,-0.024390,"3-seed mean over seeds 11,22,33; std accuracy=0.029346, auc=0.008050, f1=0.029346, sensitivity=0.157823, specificity=0.121135"

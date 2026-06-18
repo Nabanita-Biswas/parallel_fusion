@@ -1,0 +1,36 @@
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Editor files
+.vscode/
+
+# Large data and caches
+ABIDE_data/
+atlas_cache/
+*/cache/
+*/processed/
+
+# Run outputs
+*/result/
+*/results/
+*/outputs/
+*/run_logs/
+*/multiseed_logs/
+
+# Binary artifacts
+*.pt
+*.pth
+*.npy
+*.npz
+*.zip
+*.tar.gz
+*.pdf
+*.png
+*.jpg
+*.jpeg
+*.docx
+*.log
+
+# Embedded git metadata
+.git/

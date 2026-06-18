@@ -1,0 +1,4 @@
+name: Train
+epochs: 200
+tune_threshold: false
+threshold_metric: f1  # f1, balanced_accuracy

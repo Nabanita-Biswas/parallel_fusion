@@ -1,0 +1,11 @@
+Model,Repo/Runner,Accuracy,AUC-ROC,F1-score,Sensitivity,Specificity,Confusion matrix
+brainnetcnn,ALTER,0.647059,0.695676,0.647059,0.681818,0.609756,"[[25, 16], [14, 30]]"
+transformer,ALTER,0.611765,0.671286,0.611765,0.522727,0.707317,"[[29, 12], [21, 23]]"
+brainnetcnn_bga,ALTER+BGA,0.682353,0.724501,0.682353,0.750000,0.609756,"[[25, 16], [11, 33]]"
+brainnetcnn_bga_multiseed_mean,ALTER+BGA (3-seed mean),0.631373,0.698817,0.631373,0.674242,0.585366,N/A (aggregate mean; see alter_bga_multiseed_summary.csv)
+brainnetcnn,BrainNETTF,0.611765,0.658537,0.611765,0.659091,0.560976,"[[23, 18], [15, 29]]"
+fbnetgen,BrainNETTF,0.529412,0.634701,0.529412,0.522727,0.536585,"[[22, 19], [21, 23]]"
+transformer,BrainNETTF,0.647059,0.734479,0.647059,0.818182,0.463415,"[[19, 22], [8, 36]]"
+BrainGNN,BrainGNN_Pytorch,0.458824,0.541574,0.596491,0.772727,0.121951,"[[5, 36], [10, 34]]"
+A-GCL,A-GCL_fixed_split,0.505882,0.484479,0.522727,0.522727,0.487805,"[[20, 21], [21, 23]]"
+ContrastPool,ContrastPool_fixed_split,0.635294,0.611419,0.651685,0.659091,0.609756,"[[25, 16], [15, 29]]"

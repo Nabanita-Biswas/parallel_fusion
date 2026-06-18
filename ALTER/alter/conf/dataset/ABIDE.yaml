@@ -1,0 +1,10 @@
+name: abide
+batch_size: 16
+test_batch_size: 16
+val_batch_size: 16
+train_set: 0.7
+val_set: 0.1
+path: /home/user/ankit/Brain_graph/ABIDE_data/Craddock
+split_path: /home/user/ankit/Brain_graph/common_splits/abide_craddock_site_70_10_20_seed42.npz
+stratified: True
+drop_last: True

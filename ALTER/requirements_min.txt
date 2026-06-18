@@ -1,0 +1,21 @@
+# Minimal, cluster-friendly dependency guide for ALTER / RRWP_before_METIS
+#
+# Recommended install order on clusters:
+# 1. Install compiled/scientific packages with conda:
+#    conda install -c conda-forge \
+#      numpy scipy pandas scikit-learn matplotlib networkx \
+#      nibabel nilearn pyzmq sentencepiece pymetis tqdm
+#
+# 2. Install PyTorch separately in the way appropriate for your CUDA/runtime:
+#    pip install torch torchvision torchaudio
+#
+# 3. Install the remaining Python packages from this file:
+#    pip install -r requirements_min.txt
+#
+# Optional:
+# - wandb is not required because alter/utils/wandb_compat.py falls back to a dummy logger.
+# - neuroquery is only needed for the ROI functional-annotation scripts.
+
+hydra-core==1.3.2
+omegaconf==2.3.0
+neuroquery==1.1.0

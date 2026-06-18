@@ -1,0 +1,23 @@
+{
+  "labels_path": "/home/user/ankit/Brain_graph1/ABIDE_data/Craddock/Y.npy",
+  "seed": 42,
+  "n_splits": 10,
+  "split_strategy": "outer StratifiedKFold on binary labels; inner StratifiedShuffleSplit on remaining labels",
+  "target_ratio": {
+    "train": 0.8,
+    "val": 0.1,
+    "test": 0.1
+  },
+  "fold_files": [
+    "/home/user/ankit/Brain_graph1/common_splits/Craddock/abide_craddock_label_stratified_10fold_seed42/fold_00.npz",
+    "/home/user/ankit/Brain_graph1/common_splits/Craddock/abide_craddock_label_stratified_10fold_seed42/fold_01.npz",
+    "/home/user/ankit/Brain_graph1/common_splits/Craddock/abide_craddock_label_stratified_10fold_seed42/fold_02.npz",
+    "/home/user/ankit/Brain_graph1/common_splits/Craddock/abide_craddock_label_stratified_10fold_seed42/fold_03.npz",
+    "/home/user/ankit/Brain_graph1/common_splits/Craddock/abide_craddock_label_stratified_10fold_seed42/fold_04.npz",
+    "/home/user/ankit/Brain_graph1/common_splits/Craddock/abide_craddock_label_stratified_10fold_seed42/fold_05.npz",
+    "/home/user/ankit/Brain_graph1/common_splits/Craddock/abide_craddock_label_stratified_10fold_seed42/fold_06.npz",
+    "/home/user/ankit/Brain_graph1/common_splits/Craddock/abide_craddock_label_stratified_10fold_seed42/fold_07.npz",
+    "/home/user/ankit/Brain_graph1/common_splits/Craddock/abide_craddock_label_stratified_10fold_seed42/fold_08.npz",
+    "/home/user/ankit/Brain_graph1/common_splits/Craddock/abide_craddock_label_stratified_10fold_seed42/fold_09.npz"
+  ]
+}

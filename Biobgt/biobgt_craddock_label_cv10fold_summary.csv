@@ -1,0 +1,13 @@
+label,fold,result_dir,best_epoch,tn,fp,fn,tp,confusion_matrix,accuracy,val_auc,auc_roc,f1_score,sensitivity,specificity
+BioBGT,0,/home/user/ankit/Brain_graph1/Biobgt/results/abide_craddock_label_cv10fold_seed42/fold_00,1,40,0,46,0,"[[40, 0], [46, 0]]",0.46511627906976744,0.6103260869565218,0.5228260869565218,0.0,0.0,1.0
+BioBGT,1,/home/user/ankit/Brain_graph1/Biobgt/results/abide_craddock_label_cv10fold_seed42/fold_01,1,40,0,46,0,"[[40, 0], [46, 0]]",0.46511627906976744,0.4548913043478261,0.5070652173913044,0.0,0.0,1.0
+BioBGT,2,/home/user/ankit/Brain_graph1/Biobgt/results/abide_craddock_label_cv10fold_seed42/fold_02,1,40,0,46,0,"[[40, 0], [46, 0]]",0.46511627906976744,0.5516304347826086,0.5217391304347826,0.0,0.0,1.0
+BioBGT,3,/home/user/ankit/Brain_graph1/Biobgt/results/abide_craddock_label_cv10fold_seed42/fold_03,1,40,0,46,0,"[[40, 0], [46, 0]]",0.46511627906976744,0.4918478260869565,0.5293478260869564,0.0,0.0,1.0
+BioBGT,4,/home/user/ankit/Brain_graph1/Biobgt/results/abide_craddock_label_cv10fold_seed42/fold_04,1,40,0,46,0,"[[40, 0], [46, 0]]",0.46511627906976744,0.5233695652173913,0.4293478260869566,0.0,0.0,1.0
+BioBGT,5,/home/user/ankit/Brain_graph1/Biobgt/results/abide_craddock_label_cv10fold_seed42/fold_05,1,40,0,46,0,"[[40, 0], [46, 0]]",0.46511627906976744,0.5608695652173913,0.4956521739130435,0.0,0.0,1.0
+BioBGT,6,/home/user/ankit/Brain_graph1/Biobgt/results/abide_craddock_label_cv10fold_seed42/fold_06,1,40,0,45,0,"[[40, 0], [45, 0]]",0.47058823529411764,0.4679347826086957,0.38666666666666666,0.0,0.0,1.0
+BioBGT,7,/home/user/ankit/Brain_graph1/Biobgt/results/abide_craddock_label_cv10fold_seed42/fold_07,1,40,0,45,0,"[[40, 0], [45, 0]]",0.47058823529411764,0.4864130434782608,0.4933333333333333,0.0,0.0,1.0
+BioBGT,8,/home/user/ankit/Brain_graph1/Biobgt/results/abide_craddock_label_cv10fold_seed42/fold_08,1,39,0,46,0,"[[39, 0], [46, 0]]",0.4588235294117647,0.49293478260869567,0.45429208472686733,0.0,0.0,1.0
+BioBGT,9,/home/user/ankit/Brain_graph1/Biobgt/results/abide_craddock_label_cv10fold_seed42/fold_09,1,39,0,46,0,"[[39, 0], [46, 0]]",0.4588235294117647,0.4923913043478261,0.49721293199554073,0.0,0.0,1.0
+BioBGT,mean,,,,,,,,0.46495212038303696,0.5132608695652175,0.48374832775919724,0.0,0.0,1.0
+BioBGT,std,,,,,,,,0.0037257553008042074,0.04555450214201037,0.04388640695054296,0.0,0.0,0.0

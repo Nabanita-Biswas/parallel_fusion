@@ -1,0 +1,18 @@
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Editor settings
+.vscode/
+
+# Experiment outputs and logs
+outputs/
+result/
+multiseed_logs/
+*.log
+
+# Generated summaries
+alter_bga_cv10fold_summary.csv
+alter_bga_multiseed_summary.csv
+alter_cv10fold_summary.csv
+alter_vs_alter_bga_cv10fold_comparison.csv
