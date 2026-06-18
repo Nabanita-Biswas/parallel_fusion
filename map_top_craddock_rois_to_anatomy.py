@@ -109,6 +109,12 @@ def choose_craddock_map(nib: Any, craddock: Any, key: str, target_parcels: int) 
     return min(counts, key=lambda pc: abs(pc[1] - target_parcels))[0]
 
 
+def infer_roi_label_offset(crad_labels: set[int], target_parcels: int) -> int:
+    one_based = sum(1 for label in range(1, target_parcels + 1) if label in crad_labels)
+    zero_based = sum(1 for label in range(target_parcels) if label in crad_labels)
+    return 1 if one_based >= zero_based else 0
+
+
 def centroid_xyz(nib: Any, mask: np.ndarray, affine: np.ndarray) -> tuple[float, float, float]:
     coords = np.argwhere(mask)
     if coords.size == 0:
@@ -164,7 +170,8 @@ def main() -> None:
         craddock = datasets.fetch_atlas_craddock_2012(data_dir=str(data_dir))
         craddock_path = choose_craddock_map(nib, craddock, args.craddock_key, args.target_parcels)
     crad_data, crad_img = load_data(nib, craddock_path)
-    crad_labels = sorted(int(v) for v in np.unique(crad_data.astype(int)) if int(v) != 0)
+    crad_labels = set(int(v) for v in np.unique(crad_data.astype(int)) if int(v) != 0)
+    roi_label_offset = infer_roi_label_offset(crad_labels, args.target_parcels)
 
     cortical = datasets.fetch_atlas_harvard_oxford("cort-maxprob-thr25-2mm", data_dir=str(data_dir))
     subcortical = datasets.fetch_atlas_harvard_oxford("sub-maxprob-thr25-2mm", data_dir=str(data_dir))
@@ -182,9 +189,7 @@ def main() -> None:
     rows = []
     for row in top_rois.to_dict("records"):
         roi_index = int(row["roi_index"])
-        craddock_label = roi_index + 1
-        if craddock_label not in crad_labels and roi_index in crad_labels:
-            craddock_label = roi_index
+        craddock_label = roi_index + roi_label_offset
 
         mask = crad_data.astype(int) == craddock_label
         voxel_count = int(mask.sum())
@@ -228,6 +233,7 @@ def main() -> None:
     pd.DataFrame(rows).to_csv(out, index=False)
     print(f"Saved mapped ROI table to {out}")
     print(f"Craddock atlas used: {craddock_path}")
+    print(f"ROI-to-atlas label offset used: +{roi_label_offset}")
 
 
 if __name__ == "__main__":

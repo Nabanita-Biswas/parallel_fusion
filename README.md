@@ -5,10 +5,29 @@ This repository is a working research snapshot of the `ALTER` codebase with modi
 - BGA-based cluster-aware modeling
 - RRWP positional encoding controls
 - parallel fusion readout experiments
+- LLM-informed ROI similarity and text annotation workflows
 - 10-fold label-stratified ABIDE evaluation
 - analysis and failure-analysis utilities
 
 This branch is being used as an experiment checkpoint for the `RRWP_before_METIS` stage.
+
+## LLM Modified Code Snapshot
+
+The `LLM_modified_code` branch is intended to capture the stage where atlas-overlap ROI descriptions and LLM-style semantic similarity inputs are incorporated into the workflow.
+
+This snapshot includes:
+
+- updated ROI-to-atlas mapping logic in `map_top_craddock_rois_to_anatomy.py`
+- refreshed functional/anatomical ROI annotation files under `failure_analysis/attention_rois/`
+- verification notes in `failure_analysis/attention_rois/atlas_voxel_mapping_verification.md`
+- additional METIS launcher options for LLM similarity weighting in `run_alter_label_cv_10fold.sh`
+
+The main new METIS-related environment variables are:
+
+- `METIS_LLM_SIMILARITY_PATH`
+- `METIS_FC_SIMILARITY_WEIGHT`
+- `METIS_RRWP_SIMILARITY_WEIGHT`
+- `METIS_LLM_SIMILARITY_WEIGHT`
 
 ## Repository Layout
 
