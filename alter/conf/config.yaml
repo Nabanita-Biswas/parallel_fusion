@@ -10,6 +10,8 @@ repeat_time: 10
 log_path: result
 save_learnable_graph: False
 seed: null
+warm_start_path: null
+warm_start_strict: true
 
 # wandb
 wandb_entity: eggroup

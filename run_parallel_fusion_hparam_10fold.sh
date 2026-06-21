@@ -30,6 +30,12 @@ BGA_GATE_TYPE="${BGA_GATE_TYPE:-global}"
 METIS_POSITIVE_ONLY="${METIS_POSITIVE_ONLY:-false}"
 MAX_SETTINGS="${MAX_SETTINGS:-0}"  # 0 means run all settings.
 MAX_FOLDS="${MAX_FOLDS:-0}"  # 0 means run all folds.
+WARM_START_FROM_SAVED_PARALLEL_FUSION="${WARM_START_FROM_SAVED_PARALLEL_FUSION:-false}"
+WARM_START_STRICT="${WARM_START_STRICT:-true}"
+
+SAVED_PARALLEL_FUSION_RESULT_ROOT="${SAVED_PARALLEL_FUSION_RESULT_ROOT:-/home/user/ankit/Brain_graph1/ALTER/result}"
+SAVED_PARALLEL_FUSION_RESULT_DIRS="${SAVED_PARALLEL_FUSION_RESULT_DIRS:-06-11-00-32-45 06-11-00-42-22 06-11-00-51-38 06-11-01-01-09 06-11-01-10-43 06-11-01-20-20 06-11-01-29-59 06-11-01-39-32 06-11-01-48-49 06-11-01-58-23}"
+read -r -a SAVED_PARALLEL_FUSION_RESULT_DIR_ARRAY <<< "$SAVED_PARALLEL_FUSION_RESULT_DIRS"
 
 SWEEP_NAME="${SWEEP_NAME:-parallel_fusion_10fold_$(date +%m-%d-%H-%M-%S)}"
 SWEEP_DIR="$RESULTS_ROOT/$SWEEP_NAME"
@@ -60,6 +66,10 @@ BGA_GATE_TYPE=$BGA_GATE_TYPE
 METIS_POSITIVE_ONLY=$METIS_POSITIVE_ONLY
 MAX_SETTINGS=$MAX_SETTINGS
 MAX_FOLDS=$MAX_FOLDS
+WARM_START_FROM_SAVED_PARALLEL_FUSION=$WARM_START_FROM_SAVED_PARALLEL_FUSION
+WARM_START_STRICT=$WARM_START_STRICT
+SAVED_PARALLEL_FUSION_RESULT_ROOT=$SAVED_PARALLEL_FUSION_RESULT_ROOT
+SAVED_PARALLEL_FUSION_RESULT_DIRS=$SAVED_PARALLEL_FUSION_RESULT_DIRS
 EOF
 
 printf "setting,accuracy,test_auc,f1,sensitivity,specificity,std_accuracy,std_test_auc,std_f1,std_sensitivity,std_specificity,summary_csv\n" > "$LEADERBOARD"
@@ -114,7 +124,7 @@ BGA_GATE_INIT=$BGA_GATE_INIT
 EOF
 
   echo "===== START SETTING $SETTING_NAME $(date) =====" | tee "$SETTING_DIR/setting.log"
-  echo "fold,result_dir,best_model,model,training_process,train_log,cluster_file" > "$FOLD_MAP"
+  echo "fold,result_dir,best_model,model,training_process,train_log,cluster_file,warm_start_checkpoint" > "$FOLD_MAP"
 
   RESULT_DIRS=()
 
@@ -129,6 +139,15 @@ EOF
     fold_log="$LOG_DIR/${fold_name}_train.log"
     cluster_log="$LOG_DIR/${fold_name}_cluster.log"
     cluster_file="$CLUSTER_DIR/${fold_name}_clusters.npz"
+    warm_start_checkpoint=""
+    if [[ "$WARM_START_FROM_SAVED_PARALLEL_FUSION" == "true" ]]; then
+      warm_start_result_dir="${SAVED_PARALLEL_FUSION_RESULT_DIR_ARRAY[$((run_fold_count - 1))]}"
+      warm_start_checkpoint="$SAVED_PARALLEL_FUSION_RESULT_ROOT/$warm_start_result_dir/best_model.pt"
+      if [[ ! -f "$warm_start_checkpoint" ]]; then
+        echo "Missing warm-start checkpoint: $warm_start_checkpoint" >&2
+        exit 1
+      fi
+    fi
 
     echo "===== START $SETTING_NAME $fold_name $(date) =====" | tee "$fold_log"
 
@@ -176,6 +195,12 @@ EOF
       "log_path=$RESULT_DIR/$fold_name"
       "hydra.run.dir=$SETTING_DIR/hydra/$fold_name"
     )
+    if [[ -n "$warm_start_checkpoint" ]]; then
+      TRAIN_CMD+=(
+        "warm_start_path=$warm_start_checkpoint"
+        "warm_start_strict=$WARM_START_STRICT"
+      )
+    fi
 
     printf '%q ' "${TRAIN_CMD[@]}" > "$LOG_DIR/${fold_name}_train_command.txt"
     printf '\n' >> "$LOG_DIR/${fold_name}_train_command.txt"
@@ -185,7 +210,7 @@ EOF
     latest_result="$(ls -1dt "$RESULT_DIR/$fold_name"/* | head -1)"
     RESULT_DIRS+=("$latest_result")
 
-    echo "$fold_name,$latest_result,$latest_result/best_model.pt,$latest_result/model.pt,$latest_result/training_process.npy,$fold_log,$cluster_file" >> "$FOLD_MAP"
+    echo "$fold_name,$latest_result,$latest_result/best_model.pt,$latest_result/model.pt,$latest_result/training_process.npy,$fold_log,$cluster_file,$warm_start_checkpoint" >> "$FOLD_MAP"
     echo "===== END $SETTING_NAME $fold_name $(date) result=$latest_result =====" | tee -a "$fold_log"
   done
 

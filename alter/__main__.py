@@ -29,6 +29,18 @@ def model_training(cfg: DictConfig):
     dataloaders = dataset_factory(cfg)
     logger = logger_factory(cfg)
     model = model_factory(cfg)
+    warm_start_path = getattr(cfg, "warm_start_path", None)
+    if warm_start_path:
+        checkpoint = torch.load(warm_start_path, map_location=cfg.device)
+        missing_keys, unexpected_keys = model.load_state_dict(
+            checkpoint, strict=bool(getattr(cfg, "warm_start_strict", True))
+        )
+        logger.info(
+            "Loaded warm-start checkpoint from %s | missing_keys=%s | unexpected_keys=%s",
+            warm_start_path,
+            missing_keys,
+            unexpected_keys,
+        )
     optimizers = optimizers_factory(
         model=model, optimizer_configs=cfg.optimizer)
     lr_schedulers = lr_scheduler_factory(lr_configs=cfg.optimizer,
