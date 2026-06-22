@@ -92,8 +92,13 @@ SETTINGS=(
 run_setting_count=0
 
 set +u
-source /home/user/miniconda3/etc/profile.d/conda.sh
-conda activate "$CONDA_ENV_NAME"
+CONDA_SH="${CONDA_SH:-/home/user/miniconda3/etc/profile.d/conda.sh}"
+if [[ -f "$CONDA_SH" ]]; then
+  source "$CONDA_SH"
+  conda activate "$CONDA_ENV_NAME"
+else
+  echo "Conda activation script not found at $CONDA_SH; using current Python: $PYTHON_BIN"
+fi
 set -u
 
 cd "$REPO_DIR"
