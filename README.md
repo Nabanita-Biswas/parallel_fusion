@@ -197,6 +197,147 @@ Model weights are saved as:
 result/<timestamp>/model.pt
 ```
 
+## Three-Model Text Embedding Experiments
+
+Branch `3model_txt_embeddings` adds ROI text-description embeddings to the
+LLM-guided METIS + ParallelFusion workflow.
+
+The text source is the ROI annotation field:
+
+```python
+row["one_sentence_description"]
+```
+
+The embedding generator supports three models:
+
+| Role | Model | Raw dimension | Downscaled dimension |
+| --- | ---: | ---: | ---: |
+| Main | `NeuML/pubmedbert-base-embeddings` | 768 | 200 |
+| Baseline | `BAAI/bge-m3` | 1024 | 200 |
+| Ablation | `allenai/specter2_base` | 768 | 200 |
+
+The raw text embeddings are standardized, reduced with PCA, and standardized
+again so the final text feature dimension matches the Craddock node-feature
+dimension:
+
+```python
+scaled = StandardScaler().fit_transform(raw)
+downscaled = PCA(n_components=200, random_state=42).fit_transform(scaled)
+downscaled = StandardScaler().fit_transform(downscaled)
+```
+
+Generate ROI text embeddings:
+
+```bash
+cd /home/user/ankit/Brain_graph1_parallel_fusion_export_code
+
+/home/user/miniconda3/envs/gnn310/bin/python generate_roi_text_embeddings.py \
+  --input_jsonl /home/user/ankit/Brain_graph1/common_splits/Craddock/craddock_qwen4b_roi_annotations.jsonl \
+  --output_dir /home/user/ankit/Brain_graph1_parallel_fusion_export_code/roi_text_embeddings \
+  --models pubmedbert bge_m3 specter2 \
+  --target_dim 200 \
+  --batch_size 16 \
+  --device cuda \
+  --log_path /home/user/ankit/Brain_graph1_parallel_fusion_export_code/roi_text_embeddings/generate_embeddings.log
+```
+
+The generator writes `.npy` matrices for training and `.csv` files for
+inspection. The sweep script reads:
+
+```text
+roi_text_embeddings/embedding_manifest.csv
+```
+
+### Text Fusion Modes
+
+Two text-fusion modes are implemented in `alter/models/LRBGT/lrbgt.py`.
+
+`concat` projects the text embedding to the node-feature dimension, concatenates
+it with the original node feature, and projects back to the original dimension.
+
+`gated` learns how much to use the original node feature versus projected text:
+
+```python
+t_proj = text_proj(t)
+g = torch.sigmoid(gate(torch.cat([h, t_proj], dim=-1)))
+z = g * h + (1.0 - g) * t_proj
+```
+
+### Full Sweep
+
+The full text-embedding sweep evaluates:
+
+- 3 embedding models: PubMedBERT, BGE-M3, SPECTER2
+- 2 fusion modes: `concat`, `gated`
+- 3 METIS scoring settings:
+  - `0.90 * Functional + 0.10 * LLM`
+  - `0.50 * Functional + 0.50 * LLM`
+  - `0.10 * Functional + 0.90 * LLM`
+- 10 folds
+
+That is `3 x 2 x 3 x 10 = 180` training jobs.
+
+Run the full sweep:
+
+```bash
+cd /home/user/ankit/Brain_graph1_parallel_fusion_export_code
+
+CUDA_VISIBLE_DEVICES=0 \
+CONDA_ENV_NAME=gnn310 \
+PYTHON_BIN=/home/user/miniconda3/envs/gnn310/bin/python \
+DATA_ROOT=/home/user/ankit/Brain_graph1 \
+FOLD_DIR=/home/user/ankit/Brain_graph1/common_splits/Craddock/abide_craddock_label_stratified_10fold_seed42 \
+BUNDLE_PATH=/home/user/ankit/Brain_graph1/common_splits/Craddock/abide_craddock.npy \
+DATASET_PATH=/home/user/ankit/Brain_graph1/ABIDE_data/Craddock \
+LLM_SIMILARITY_PATH=/home/user/ankit/Brain_graph1/common_splits/Craddock/craddock_qwen4b_roi_similarity.npy \
+METIS_GENERATOR=/home/user/ankit/Brain_graph1/common_splits/generate_metis_roi_clusters.py \
+EMBEDDING_MANIFEST=/home/user/ankit/Brain_graph1_parallel_fusion_export_code/roi_text_embeddings/embedding_manifest.csv \
+TEXT_FUSIONS="concat gated" \
+TEXT_EMBEDDING_DROPOUT=0.1 \
+SETTINGS="pf_metis_fc090_llm010|0.90|0.10 pf_metis_fc050_llm050|0.50|0.50 pf_metis_fc010_llm090|0.10|0.90" \
+EPOCHS=200 \
+SEED=42 \
+SWEEP_PREFIX=text_embedding_llm_guided_metis_10fold_seed42 \
+bash run_text_embedding_llm_guided_metis_10fold.sh
+```
+
+Run a quick smoke test:
+
+```bash
+MAX_EMBEDDING_MODELS=1 \
+MAX_FUSIONS=1 \
+MAX_SETTINGS=1 \
+MAX_FOLDS=1 \
+EPOCHS=2 \
+bash run_text_embedding_llm_guided_metis_10fold.sh
+```
+
+### Text-Embedding Outputs
+
+Embedding files are generated locally under:
+
+```text
+roi_text_embeddings/
+```
+
+Training outputs are generated under:
+
+```text
+results_text_embedding_llm_guided_metis/
+```
+
+The master comparison file is:
+
+```text
+results_text_embedding_llm_guided_metis/text_embedding_llm_guided_metis_10fold_seed42_master_leaderboard.csv
+```
+
+For each model/fusion/setting/fold, the best checkpoint is saved under:
+
+```text
+results_text_embedding_llm_guided_metis/<sweep_name>/<setting>/checkpoints/fold_XX/<run_id>/best_model.pt
+```
+
 ## Local Notes
 
 This local checkout is not an untouched upstream copy. It includes practical fixes so the code can run in the current workspace:
