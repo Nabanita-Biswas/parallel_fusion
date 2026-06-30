@@ -20,3 +20,6 @@ bga_cluster_quality_alpha: 1.0
 bga_cluster_quality_min: 0.25
 bga_parallel_fusion: false
 bga_parallel_dropout: 0.1
+text_embedding_file: null
+text_embedding_fusion: none  # none, concat, gated
+text_embedding_dropout: 0.0

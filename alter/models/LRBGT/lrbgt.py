@@ -7,6 +7,7 @@ from .components import InterpretableTransformerEncoder, BiLevelTransformerEncod
 from omegaconf import DictConfig
 from ..base import BaseModel
 import torch.nn.functional as F
+import numpy as np
 
 def add_full_rrwp(data, walk_length):
     pes = []
@@ -200,6 +201,31 @@ class BrainNetworkTransformer(BaseModel):
 
         self.attention_list = nn.ModuleList()
         forward_dim = config.dataset.node_sz
+        base_node_dim = config.dataset.node_sz
+
+        self.text_embedding_fusion = getattr(config.model, "text_embedding_fusion", "none")
+        self.use_text_embedding = self.text_embedding_fusion in {"concat", "gated"}
+        if self.use_text_embedding:
+            text_embedding_file = getattr(config.model, "text_embedding_file", None)
+            if not text_embedding_file:
+                raise ValueError("model.text_embedding_file is required when text_embedding_fusion is enabled")
+            text_embedding = np.load(text_embedding_file).astype(np.float32)
+            if text_embedding.shape[0] != config.dataset.node_sz:
+                raise ValueError(
+                    f"Text embedding rows ({text_embedding.shape[0]}) must match node count ({config.dataset.node_sz})"
+                )
+            self.register_buffer("text_embedding", torch.from_numpy(text_embedding), persistent=False)
+            text_dim = int(text_embedding.shape[1])
+            self.text_dropout = nn.Dropout(getattr(config.model, "text_embedding_dropout", 0.0))
+            self.text_proj = nn.Linear(text_dim, base_node_dim)
+            if self.text_embedding_fusion == "concat":
+                self.text_concat = nn.Sequential(
+                    nn.Linear(base_node_dim * 2, base_node_dim),
+                    nn.LeakyReLU(),
+                    nn.Dropout(getattr(config.model, "text_embedding_dropout", 0.0)),
+                )
+            if self.text_embedding_fusion == "gated":
+                self.text_gate = nn.Linear(base_node_dim * 2, base_node_dim)
 
         self.pos_encoding = config.model.pos_encoding
         self.pos_embed_dim = config.model.pos_embed_dim
@@ -260,6 +286,16 @@ class BrainNetworkTransformer(BaseModel):
                 node_feature: torch.tensor):
 
         bz, _, _, = node_feature.shape
+
+        if self.use_text_embedding:
+            text_embedding = self.text_embedding.to(device=node_feature.device, dtype=node_feature.dtype)
+            text_embedding = text_embedding.unsqueeze(0).expand(bz, -1, -1)
+            text_embedding = self.text_dropout(self.text_proj(text_embedding))
+            if self.text_embedding_fusion == "concat":
+                node_feature = self.text_concat(torch.cat([node_feature, text_embedding], dim=-1))
+            elif self.text_embedding_fusion == "gated":
+                gate = torch.sigmoid(self.text_gate(torch.cat([node_feature, text_embedding], dim=-1)))
+                node_feature = gate * node_feature + (1.0 - gate) * text_embedding
 
         if self.pos_encoding == 'identity':
             pos_emb = self.node_identity.expand(bz, *self.node_identity.shape)

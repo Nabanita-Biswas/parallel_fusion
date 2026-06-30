@@ -9,6 +9,11 @@ __pycache__/
 outputs/
 result/
 multiseed_logs/
+results_contrastive_clustering/
+results_llm_guided_metis_parallel_fusion/
+results_text_embedding_llm_guided_metis/
+roi_text_embeddings/
+bold_embedding_plots/
 *.log
 
 # Generated summaries
